@@ -6,10 +6,12 @@ from troubleshoot.ingestion.conversation import (
     ConversationIngestionPipeline,
     IngestionResult,
 )
+from troubleshoot.ingestion.windows import WindowsEventCollector
 
 __all__ = [
     "ConversationEventParser",
     "ConversationIngestionPipeline",
     "EventCollector",
     "IngestionResult",
+    "WindowsEventCollector",
 ]
