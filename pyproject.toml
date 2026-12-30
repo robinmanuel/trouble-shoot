@@ -12,7 +12,7 @@ dependencies = []
 
 [project.optional-dependencies]
 ai = [
-    "openai>=1.40.0",
+    "google-genai>=1.0.0",
     "langgraph>=0.2.0",
 ]
 graph = [

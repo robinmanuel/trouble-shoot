@@ -37,4 +37,4 @@ flowchart LR
 2. **Deterministic deduplication:** Every `EventRecord` computes a SHA-256 `dedup_key()` enforced by a `UNIQUE` constraint in SQLite.
 3. **Unknown timestamps preserved:** `occurred_at` is nullable so incomplete historical reports remain explicit rather than fabricated.
 4. **Fail-closed repairs:** `RepairExecutor` denies every action by default unless an explicit approver returns `True`, and logs every outcome back to SQLite.
-5. **Offline-first & optional extras:** Core ingestion, retrieval, reasoning, diagnostics, and tests run with zero external services or optional dependencies; `openai`, `langgraph`, `neo4j`, and `PySide6` are isolated behind optional extras in `pyproject.toml`.
+5. **Offline-first & optional extras:** Core ingestion, retrieval, reasoning, diagnostics, and tests run with zero external services or optional dependencies; `google-genai`, `langgraph`, `neo4j`, and `PySide6` are isolated behind optional extras in `pyproject.toml`.

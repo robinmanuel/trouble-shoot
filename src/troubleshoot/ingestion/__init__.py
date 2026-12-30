@@ -6,6 +6,7 @@ from troubleshoot.ingestion.conversation import (
     ConversationIngestionPipeline,
     IngestionResult,
 )
+from troubleshoot.ingestion.linux import LinuxEventCollector
 from troubleshoot.ingestion.windows import WindowsEventCollector
 
 __all__ = [
@@ -13,5 +14,6 @@ __all__ = [
     "ConversationIngestionPipeline",
     "EventCollector",
     "IngestionResult",
+    "LinuxEventCollector",
     "WindowsEventCollector",
 ]

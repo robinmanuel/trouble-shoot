@@ -42,3 +42,4 @@ def test_event_record_allows_unknown_timestamp() -> None:
 def test_settings_from_env_defaults() -> None:
     settings = Settings.from_env()
     assert settings.sqlite_path.name == "events.db"
+    assert settings.gemini_model == "gemini-2.5-flash"

@@ -9,14 +9,14 @@ from troubleshoot.memory import Neo4jEventGraph, SQLiteEventLedger
 
 def test_redact_sensitive_text_masks_secrets_and_paths() -> None:
     sample = (
-        "Failed calling API with sk-abcdef1234567890XYZ, "
+        "Failed calling API with AIzaSyAbCdEfGhIjKlMnOpQrStUvWxYz123, "
         "Authorization: Bearer abcdefghijklmnop123456, "
         "password=supersecret, "
         r"path C:\Users\Alice\AppData\Local\app.log and /home/alice/.config/app"
     )
     redacted = redact_sensitive_text(sample)
 
-    assert "sk-abcdef1234567890XYZ" not in redacted
+    assert "AIzaSyAbCdEfGhIjKlMnOpQrStUvWxYz123" not in redacted
     assert "[REDACTED_API_KEY]" in redacted
     assert "abcdefghijklmnop123456" not in redacted
     assert "[REDACTED_TOKEN]" in redacted

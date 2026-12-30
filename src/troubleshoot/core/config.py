@@ -24,7 +24,8 @@ class Settings:
     data_dir: Path = Path("data")
     sqlite_path: Path = Path("data/events.db")
     os_type: OSType = detect_os_type()
-    openai_api_key: str | None = None
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-2.5-flash"
     neo4j_uri: str = "bolt://localhost:7687"
     neo4j_user: str = "neo4j"
     neo4j_password: str | None = None
@@ -37,7 +38,8 @@ class Settings:
             data_dir=data_dir,
             sqlite_path=sqlite_path,
             os_type=detect_os_type(),
-            openai_api_key=os.getenv("OPENAI_API_KEY") or None,
+            gemini_api_key=os.getenv("GEMINI_API_KEY") or None,
+            gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
             neo4j_uri=os.getenv("NEO4J_URI", "bolt://localhost:7687"),
             neo4j_user=os.getenv("NEO4J_USER", "neo4j"),
             neo4j_password=os.getenv("NEO4J_PASSWORD") or None,
