@@ -29,6 +29,11 @@ def build_parser() -> argparse.ArgumentParser:
     diag_cmd = sub.add_parser("diagnose", help="Analyze an issue against stored history.")
     diag_cmd.add_argument("message", help="Problem description to diagnose.")
     diag_cmd.add_argument("--no-persist", action="store_true", help="Do not store the prompt event.")
+    diag_cmd.add_argument(
+        "--use-gemini",
+        action="store_true",
+        help="Add a Gemini explanation using GEMINI_API_KEY (requires .[ai]).",
+    )
 
     win_cmd = sub.add_parser("collect-windows", help="Collect Windows inventory and event logs.")
     win_cmd.add_argument("--hours", type=int, default=24, help="Event log lookback hours.")
@@ -76,7 +81,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
 
         if args.command == "diagnose":
-            report = DiagnosticEngine(ledger).diagnose_text(
+            advisor = None
+            if args.use_gemini:
+                from troubleshoot.intelligence import GeminiAdvisor
+
+                advisor = GeminiAdvisor(
+                    api_key=settings.gemini_api_key,
+                    model=settings.gemini_model,
+                )
+            report = DiagnosticEngine(ledger, advisor=advisor).diagnose_text(
                 args.message,
                 persist=not args.no_persist,
             )

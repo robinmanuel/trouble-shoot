@@ -8,6 +8,7 @@ from troubleshoot.core.models import EventRecord, EventSeverity, EventSource, OS
 from troubleshoot.diagnostics.repair import RepairAction
 from troubleshoot.ingestion.conversation import ConversationEventParser
 from troubleshoot.intelligence.entities import extract_event_entities
+from troubleshoot.intelligence.gemini_client import GeminiAdvisor
 from troubleshoot.intelligence.reasoning import CausalReasoner, Hypothesis
 from troubleshoot.memory.sqlite_ledger import SQLiteEventLedger
 
@@ -60,6 +61,7 @@ class DiagnosticReport:
     hypotheses: list[Hypothesis]
     recommended_actions: list[RepairAction]
     summary_text: str
+    ai_explanation: str | None = None
 
 
 class DiagnosticEngine:
@@ -70,20 +72,27 @@ class DiagnosticEngine:
         ledger: SQLiteEventLedger,
         *,
         parser: ConversationEventParser | None = None,
+        advisor: GeminiAdvisor | None = None,
     ) -> None:
         self.ledger = ledger
         self.parser = parser or ConversationEventParser()
         self.reasoner = CausalReasoner(ledger)
+        self.advisor = advisor
 
     def diagnose_event(self, incident: EventRecord, *, limit: int = 5) -> DiagnosticReport:
         hypotheses = self.reasoner.hypothesize(incident, limit=limit)
         actions = self._suggest_actions(incident, hypotheses)
         summary = self._format_summary(incident, hypotheses)
+        ai_explanation: str | None = None
+        if self.advisor is not None:
+            ai_explanation = self.advisor.explain_incident(incident, hypotheses)
+            summary = f"{summary}\n\nGemini explanation:\n{ai_explanation}"
         return DiagnosticReport(
             incident=incident,
             hypotheses=hypotheses,
             recommended_actions=actions,
             summary_text=summary,
+            ai_explanation=ai_explanation,
         )
 
     def diagnose_text(

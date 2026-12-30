@@ -9,6 +9,7 @@ from _pytest.monkeypatch import MonkeyPatch
 from troubleshoot.__main__ import main
 from troubleshoot.core.models import EventRecord, EventSource, OSType
 from troubleshoot.diagnostics import DiagnosticEngine
+from troubleshoot.intelligence import GeminiAdvisor
 from troubleshoot.memory import SQLiteEventLedger
 
 
@@ -53,3 +54,23 @@ def test_cli_log_timeline_and_diagnose_workflow(
     out = capsys.readouterr().out
     assert "Top hypotheses:" in out
     assert "Inspect Windows pagefile configuration" in out
+
+
+def test_diagnostic_engine_includes_optional_gemini_explanation() -> None:
+    pagefile_change = EventRecord(
+        summary="Disabled Windows pagefile",
+        category="config_change",
+        source=EventSource.CONVERSATION,
+        os_type=OSType.WINDOWS,
+        occurred_at=datetime(2026, 12, 20, 9, 0, tzinfo=timezone.utc),
+    )
+    advisor = GeminiAdvisor(generator=lambda _: "Re-enable the pagefile and retest.")
+
+    with SQLiteEventLedger() as ledger:
+        ledger.append(pagefile_change)
+        report = DiagnosticEngine(ledger, advisor=advisor).diagnose_text(
+            "Game crashed due to pagefile exhaustion."
+        )
+
+    assert report.ai_explanation == "Re-enable the pagefile and retest."
+    assert "Gemini explanation:" in report.summary_text
