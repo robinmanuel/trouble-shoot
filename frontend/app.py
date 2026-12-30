@@ -1,10 +1,23 @@
-"""Optional PySide6 desktop dashboard for event logging, timeline, and diagnostics.
+"""PySide6 desktop application frontend for troubleshoot.
 
-Requires the optional UI extra:
-    pip install -e ".[ui]"
+Requires the optional desktop dependency:
+    pip install -r frontend/requirements.txt
+    # or: pip install -e "./frontend"
+
+Run from the repository root:
+    python frontend/app.py
 """
 
 from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+# Allow running directly without installing the backend package into site-packages.
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+_BACKEND_SRC = _REPO_ROOT / "backend" / "src"
+if _BACKEND_SRC.is_dir() and str(_BACKEND_SRC) not in sys.path:
+    sys.path.insert(0, str(_BACKEND_SRC))
 
 from troubleshoot.core.config import Settings
 from troubleshoot.diagnostics import DiagnosticEngine
@@ -31,7 +44,7 @@ def launch_desktop(settings: Settings | None = None) -> int:
         )
     except ImportError as exc:
         raise RuntimeError(
-            "PySide6 is not installed. Install with: pip install -e '.[ui]'"
+            "PySide6 is not installed. Install with: pip install PySide6"
         ) from exc
 
     cfg = settings or Settings.from_env()
@@ -43,7 +56,7 @@ def launch_desktop(settings: Settings | None = None) -> int:
         def __init__(self) -> None:
             super().__init__()
             self.setWindowTitle("troubleshoot — Local AI System Engineer")
-            self.resize(900, 600)
+            self.resize(960, 640)
 
             tabs = QTabWidget()
             tabs.addTab(self._build_diagnose_tab(), "Chat & Diagnose")
@@ -93,7 +106,9 @@ def launch_desktop(settings: Settings | None = None) -> int:
             top.addWidget(delete_btn)
 
             self.table = QTableWidget(0, 5)
-            self.table.setHorizontalHeaderLabels(["Timestamp", "OS", "Category", "Severity", "Summary"])
+            self.table.setHorizontalHeaderLabels(
+                ["Timestamp", "OS", "Category", "Severity", "Summary"]
+            )
             self.table.horizontalHeader().setStretchLastSection(True)
             self._event_ids: list[str] = []
 
@@ -172,3 +187,7 @@ def launch_desktop(settings: Settings | None = None) -> int:
     window = MainWindow()
     window.show()
     return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(launch_desktop())

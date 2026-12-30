@@ -54,9 +54,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     if args.command == "ui":
-        from troubleshoot.ui import launch_desktop
+        import importlib.util
+        from pathlib import Path
 
-        return launch_desktop(settings)
+        frontend_app = Path(__file__).resolve().parents[3] / "frontend" / "app.py"
+        if not frontend_app.is_file():
+            raise FileNotFoundError(f"Desktop frontend not found at {frontend_app}")
+        spec = importlib.util.spec_from_file_location("troubleshoot_desktop", frontend_app)
+        if spec is None or spec.loader is None:
+            raise RuntimeError(f"Could not load desktop frontend from {frontend_app}")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.launch_desktop(settings)
 
     with SQLiteEventLedger(settings.sqlite_path) as ledger:
         if args.command == "log":

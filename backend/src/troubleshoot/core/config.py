@@ -19,6 +19,25 @@ def detect_os_type() -> OSType:
     return OSType.UNKNOWN
 
 
+_REPO_ROOT_ENV = Path(__file__).resolve().parents[4] / ".env"
+
+
+def _load_dotenv(env_path: Path = Path(".env")) -> None:
+    """Minimal zero-dependency .env loader (existing os.environ values take precedence)."""
+    target = env_path if env_path.is_file() else _REPO_ROOT_ENV
+    if not target.is_file():
+        return
+    for raw_line in target.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key:
+            os.environ.setdefault(key, value)
+
+
 @dataclass(frozen=True)
 class Settings:
     data_dir: Path = Path("data")
@@ -31,7 +50,9 @@ class Settings:
     neo4j_password: str | None = None
 
     @classmethod
-    def from_env(cls) -> Settings:
+    def from_env(cls, env_path: Path | None = Path(".env")) -> Settings:
+        if env_path is not None:
+            _load_dotenv(env_path)
         data_dir = Path(os.getenv("TROUBLESHOOT_DATA_DIR", "data"))
         sqlite_path = Path(os.getenv("TROUBLESHOOT_SQLITE_PATH", str(data_dir / "events.db")))
         return cls(
