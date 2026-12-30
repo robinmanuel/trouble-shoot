@@ -1,1 +1,15 @@
 """AI intelligence modules: entity extraction, graph construction, retrieval, reasoning."""
+
+from troubleshoot.intelligence.entities import Entity, extract_entities, extract_event_entities
+from troubleshoot.intelligence.reasoning import CausalReasoner, Hypothesis
+from troubleshoot.intelligence.retrieval import IncidentRetriever, RetrievedIncident
+
+__all__ = [
+    "CausalReasoner",
+    "Entity",
+    "Hypothesis",
+    "IncidentRetriever",
+    "RetrievedIncident",
+    "extract_entities",
+    "extract_event_entities",
+]
