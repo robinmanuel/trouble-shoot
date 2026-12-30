@@ -34,6 +34,8 @@ def build_parser() -> argparse.ArgumentParser:
     win_cmd.add_argument("--hours", type=int, default=24, help="Event log lookback hours.")
     win_cmd.add_argument("--max-events", type=int, default=25, help="Max events per log.")
 
+    sub.add_parser("ui", help="Launch the optional PySide6 desktop dashboard.")
+
     return parser
 
 
@@ -45,6 +47,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command is None:
         print(f"troubleshoot initialized (data_dir={settings.data_dir}, os={settings.os_type.value})")
         return 0
+
+    if args.command == "ui":
+        from troubleshoot.ui import launch_desktop
+
+        return launch_desktop(settings)
 
     with SQLiteEventLedger(settings.sqlite_path) as ledger:
         if args.command == "log":

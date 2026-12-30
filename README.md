@@ -4,6 +4,8 @@ A local-first AI system engineer that observes computer events, remembers config
 
 Windows-first for v0.1, with an OS-agnostic event schema designed for future Linux (CachyOS) dual-boot support.
 
+See [docs/architecture.md](docs/architecture.md) for system design and data flow.
+
 ## Setup
 
 ```powershell
@@ -13,27 +15,55 @@ pip install -e ".[dev]"
 Copy-Item .env.example .env
 ```
 
-Optional extras can be installed as you need them:
+Optional extras:
 
 ```powershell
 pip install -e ".[ai,graph,ui,dev]"
 ```
 
+## CLI Usage
+
+```powershell
+# Record a configuration change or observation
+python -m troubleshoot log "Disabled Windows pagefile."
+
+# Inspect chronological event history
+python -m troubleshoot timeline
+python -m troubleshoot timeline --search pagefile
+
+# Diagnose an issue against stored history
+python -m troubleshoot diagnose "Game crashed due to pagefile exhaustion."
+
+# Collect Windows system inventory and recent Event Log errors/warnings
+python -m troubleshoot collect-windows --hours 24 --max-events 25
+
+# Launch the optional PySide6 desktop dashboard (requires .[ui])
+python -m troubleshoot ui
+```
+
 ## Project Layout
 
 ```text
+docs/architecture.md
+scripts/build_exe.ps1
 src/troubleshoot/
-  core/          # Configuration and OS-agnostic event models
-  memory/        # SQLite event ledger, Neo4j graph, semantic memory
-  ingestion/     # Windows/Linux collectors, conversation parser, normalizer
-  intelligence/  # Entity extraction, graph construction, causal reasoning
-  diagnostics/   # Diagnostics and approval-based repair workflows
-  ui/            # PySide6 desktop interface
+  core/          # Configuration, OS-agnostic event models, privacy redaction
+  memory/        # SQLite event ledger and Neo4j knowledge graph store
+  ingestion/     # Windows/Linux collectors and conversational event ingestion
+  intelligence/  # Entity extraction, retrieval, causal reasoning, graph builder
+  diagnostics/   # Diagnostic engine and fail-closed approval-based repair
+  ui/            # Optional PySide6 desktop dashboard
 tests/           # Pytest suite
 ```
 
 ## Running Tests
 
 ```powershell
-pytest
+python -m pytest -v
+```
+
+## Packaging (Windows)
+
+```powershell
+.\scripts\build_exe.ps1
 ```
