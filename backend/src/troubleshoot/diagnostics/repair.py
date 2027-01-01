@@ -86,7 +86,7 @@ class RepairExecutor:
         self._runner = runner or _default_command_runner
         self._ledger = ledger
         self._security = security_engineer or SecurityEngineer()
-        self.mode = mode
+        self.mode = AutonomyMode(mode)
 
     def execute(self, action: RepairAction) -> RepairResult:
         # Step 1: Mandatory independent Security Engineer decision gate.

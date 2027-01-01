@@ -345,7 +345,8 @@ def launch_desktop(settings: Settings | None = None) -> int:
                 except RuntimeError as exc:
                     self._append_chat("assistant", f"Gemini unavailable ({exc}). Using offline reasoning.")
 
-            selected_mode: AutonomyMode = self.mode_combo.currentData() or AutonomyMode.AUTO_SAFE
+            raw_mode = self.mode_combo.currentData()
+            selected_mode = AutonomyMode(raw_mode) if raw_mode else AutonomyMode.AUTO_SAFE
             agent = SystemEngineerAgent(
                 ledger,
                 os_type=cfg.os_type,
