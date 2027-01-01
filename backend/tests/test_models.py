@@ -42,7 +42,8 @@ def test_event_record_allows_unknown_timestamp() -> None:
     assert len(event.dedup_key()) == 64
 
 
-def test_settings_from_env_defaults() -> None:
+def test_settings_from_env_defaults(monkeypatch: MonkeyPatch) -> None:
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
     settings = Settings.from_env(env_path=None)
     assert settings.sqlite_path.name == "events.db"
     assert settings.gemini_model == "gemini-2.5-flash"

@@ -5,8 +5,16 @@ from troubleshoot.intelligence.gemini_client import GeminiAdvisor
 from troubleshoot.intelligence.graph_builder import GraphBuilder, GraphBuildReport
 from troubleshoot.intelligence.reasoning import CausalReasoner, Hypothesis
 from troubleshoot.intelligence.retrieval import IncidentRetriever, RetrievedIncident
+from troubleshoot.intelligence.system_engineer import (
+    AgentStep,
+    ProbeFinding,
+    ResolutionReport,
+    SystemEngineerAgent,
+    detect_domains,
+)
 
 __all__ = [
+    "AgentStep",
     "CausalReasoner",
     "Entity",
     "GeminiAdvisor",
@@ -14,7 +22,11 @@ __all__ = [
     "GraphBuilder",
     "Hypothesis",
     "IncidentRetriever",
+    "ProbeFinding",
+    "ResolutionReport",
     "RetrievedIncident",
+    "SystemEngineerAgent",
+    "detect_domains",
     "extract_entities",
     "extract_event_entities",
 ]

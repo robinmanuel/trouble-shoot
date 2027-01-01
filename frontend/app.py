@@ -20,9 +20,9 @@ for _p in (_FRONTEND_DIR, _BACKEND_SRC):
         sys.path.insert(0, str(_p))
 
 from troubleshoot.core import EventRecord, OSType, Settings, redact_event
-from troubleshoot.diagnostics import DiagnosticEngine, RepairAction, RepairExecutor
+from troubleshoot.diagnostics import AutonomyMode, DiagnosticEngine, RepairAction, RepairExecutor
 from troubleshoot.ingestion import ConversationIngestionPipeline, WindowsEventCollector
-from troubleshoot.intelligence import CausalReasoner, GeminiAdvisor
+from troubleshoot.intelligence import CausalReasoner, GeminiAdvisor, SystemEngineerAgent
 from troubleshoot.memory import SQLiteEventLedger
 
 
@@ -34,6 +34,7 @@ def launch_desktop(settings: Settings | None = None) -> int:
             QAbstractItemView,
             QApplication,
             QCheckBox,
+            QComboBox,
             QFrame,
             QHBoxLayout,
             QLabel,
@@ -183,6 +184,14 @@ def launch_desktop(settings: Settings | None = None) -> int:
             header.addLayout(title_col)
             header.addStretch()
 
+            self.mode_combo = QComboBox()
+            self.mode_combo.addItem("Auto-Safe (runs read-only checks)", AutonomyMode.AUTO_SAFE)
+            self.mode_combo.addItem("Assisted (ask every time)", AutonomyMode.ASSISTED)
+            self.mode_combo.addItem("Read-Only (never execute)", AutonomyMode.READ_ONLY)
+            self.mode_combo.setCurrentIndex(0)
+            header.addWidget(self.mode_combo)
+            header.addSpacing(10)
+
             self.gemini_toggle = QCheckBox("Use Gemini")
             self.gemini_toggle.setChecked(gemini_ready)
             self.gemini_toggle.setEnabled(gemini_ready)
@@ -210,13 +219,14 @@ def launch_desktop(settings: Settings | None = None) -> int:
             self.chat_scroll.setWidget(chat_container)
             chat_layout.addWidget(self.chat_scroll, 1)
 
-            # Quick prompts
+            # Quick prompts across general PC troubleshooting domains
             prompts_row = QHBoxLayout()
             prompts_row.setSpacing(6)
             for label, text in (
-                ("Log pagefile change", "Disabled Windows pagefile."),
-                ("Log dual-boot install", "Installed CachyOS dual-boot alongside Windows 11."),
-                ("Diagnose crash", "Game crashed due to pagefile exhaustion."),
+                ("No internet / DNS", "My Wi-Fi is connected but websites won't load."),
+                ("Slow PC / High CPU", "My computer is suddenly very slow and lagging."),
+                ("Disk full", "My C drive is running out of disk space."),
+                ("Audio issue", "No sound is coming from my speakers or headset."),
             ):
                 chip = QPushButton(label)
                 chip.setObjectName("quickPromptBtn")
@@ -237,7 +247,7 @@ def launch_desktop(settings: Settings | None = None) -> int:
             log_btn.setCursor(Qt.PointingHandCursor)
             log_btn.clicked.connect(self._on_log)
 
-            diag_btn = QPushButton("Diagnose")
+            diag_btn = QPushButton("Auto-Solve")
             diag_btn.setObjectName("primaryBtn")
             diag_btn.setCursor(Qt.PointingHandCursor)
             diag_btn.clicked.connect(self._on_diagnose)
@@ -335,47 +345,86 @@ def launch_desktop(settings: Settings | None = None) -> int:
                 except RuntimeError as exc:
                     self._append_chat("assistant", f"Gemini unavailable ({exc}). Using offline reasoning.")
 
+            selected_mode: AutonomyMode = self.mode_combo.currentData() or AutonomyMode.AUTO_SAFE
+            agent = SystemEngineerAgent(
+                ledger,
+                os_type=cfg.os_type,
+                mode=selected_mode,
+                advisor=advisor,
+            )
+
             QApplication.setOverrideCursor(Qt.WaitCursor)
             try:
-                report = DiagnosticEngine(ledger, advisor=advisor).diagnose_text(text)
+                report = agent.solve(text)
             except Exception as exc:
                 QApplication.restoreOverrideCursor()
-                self._append_chat("assistant", f"Diagnosis error: {exc}")
+                self._append_chat("assistant", f"Investigation error: {exc}")
                 return
             QApplication.restoreOverrideCursor()
 
-            if report.ai_explanation:
-                self._append_chat("assistant", report.ai_explanation)
-            elif report.hypotheses:
-                top = report.hypotheses[0]
-                self._append_chat(
-                    "assistant",
-                    f"Found {len(report.hypotheses)} potential match(es). "
-                    f"Top suspect ({int(round(top.confidence * 100))}% match): {top.cause_event.summary}. "
-                    "See the Evidence panel for details and checks.",
+            # Summarize live probe steps and root-cause diagnosis in chat.
+            chat_lines = [
+                f"Domains: {', '.join(report.domains)} | Probes run: {sum(1 for f in report.findings if f.status in ('ok', 'error'))}",
+            ]
+            if report.diagnosis:
+                chat_lines.append("")
+                chat_lines.append(report.diagnosis)
+            if report.executed_fixes:
+                chat_lines.append("")
+                chat_lines.append(
+                    "Auto-executed safe action(s): "
+                    + ", ".join(r.action.title for r in report.executed_fixes)
                 )
-            else:
-                self._append_chat(
-                    "assistant",
-                    "No matching historical events were found yet. This incident has been recorded for future correlation.",
+            if report.blocked_actions:
+                chat_lines.append("")
+                chat_lines.append(
+                    "Blocked by Security Engineer: "
+                    + ", ".join(r.action.title for r in report.blocked_actions)
                 )
+            self._append_chat("assistant", "\n".join(chat_lines))
 
             self._clear_evidence()
+            if report.findings:
+                lbl = QLabel("LIVE PROBE FINDINGS")
+                lbl.setObjectName("sectionHeader")
+                self.evidence_layout.addWidget(lbl)
+                for f in report.findings:
+                    badge_color = (
+                        PALETTE["success"]
+                        if f.status == "ok"
+                        else PALETTE["danger"]
+                        if f.status in ("error", "blocked")
+                        else PALETTE["muted"]
+                    )
+                    card = QFrame()
+                    card.setObjectName("card")
+                    cl = QVBoxLayout(card)
+                    cl.setContentsMargins(12, 10, 12, 10)
+                    cl.setSpacing(4)
+                    head = QLabel(f"{f.action_title}  [{f.status.upper()}]")
+                    head.setStyleSheet(f"background: transparent; font-weight: 600; color: {badge_color};")
+                    head.setWordWrap(True)
+                    body = QLabel(f.output[:260] if f.output else "(no output)")
+                    body.setStyleSheet(f"background: transparent; font-size: 11px; color: {PALETTE['muted']};")
+                    body.setWordWrap(True)
+                    cl.addWidget(head)
+                    cl.addWidget(body)
+                    self.evidence_layout.addWidget(card)
+
             if report.hypotheses:
+                h_lbl = QLabel("HISTORICAL HYPOTHESES")
+                h_lbl.setObjectName("sectionHeader")
+                h_lbl.setStyleSheet("padding-top: 8px; background: transparent;")
+                self.evidence_layout.addWidget(h_lbl)
                 for hyp in report.hypotheses:
                     self.evidence_layout.addWidget(create_hypothesis_card(hyp))
-            else:
-                empty = QLabel("No historical hypotheses matched this incident.")
-                empty.setWordWrap(True)
-                empty.setStyleSheet(f"color: {PALETTE['muted']}; background: transparent;")
-                self.evidence_layout.addWidget(empty)
 
-            if report.recommended_actions:
-                lbl = QLabel("SUGGESTED READ-ONLY CHECKS")
+            if report.pending_approvals:
+                lbl = QLabel("FIXES NEEDING APPROVAL")
                 lbl.setObjectName("sectionHeader")
                 lbl.setStyleSheet("padding-top: 8px; background: transparent;")
                 self.evidence_layout.addWidget(lbl)
-                for action in report.recommended_actions:
+                for action in report.pending_approvals:
                     card = create_action_approval_card(
                         action,
                         on_approve=self._run_approved_action,

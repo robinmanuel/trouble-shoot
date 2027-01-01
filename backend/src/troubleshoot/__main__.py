@@ -35,6 +35,24 @@ def build_parser() -> argparse.ArgumentParser:
         help="Add a Gemini explanation using GEMINI_API_KEY (requires .[ai]).",
     )
 
+    solve_cmd = sub.add_parser(
+        "solve",
+        help="Autonomously investigate a problem with live probes and Security Engineer oversight.",
+    )
+    solve_cmd.add_argument("message", help="Problem description to investigate and resolve.")
+    solve_cmd.add_argument(
+        "--mode",
+        choices=("read_only", "assisted", "auto_safe"),
+        default="auto_safe",
+        help="Autonomy mode for RepairExecutor (default: auto_safe).",
+    )
+    solve_cmd.add_argument(
+        "--use-gemini",
+        action="store_true",
+        help="Use Gemini to analyze live probe outputs and propose fixes.",
+    )
+    solve_cmd.add_argument("--no-persist", action="store_true", help="Do not store the prompt event.")
+
     win_cmd = sub.add_parser("collect-windows", help="Collect Windows inventory and event logs.")
     win_cmd.add_argument("--hours", type=int, default=24, help="Event log lookback hours.")
     win_cmd.add_argument("--max-events", type=int, default=25, help="Max events per log.")
@@ -107,6 +125,26 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print("Suggested read-only actions (require approval before execution):")
                 for action in report.recommended_actions:
                     print(f"  - {action.title}: {' '.join(action.command)}")
+            return 0
+
+        if args.command == "solve":
+            from troubleshoot.diagnostics import AutonomyMode
+            from troubleshoot.intelligence import GeminiAdvisor, SystemEngineerAgent
+
+            advisor = None
+            if args.use_gemini:
+                advisor = GeminiAdvisor(
+                    api_key=settings.gemini_api_key,
+                    model=settings.gemini_model,
+                )
+            agent = SystemEngineerAgent(
+                ledger,
+                os_type=settings.os_type,
+                mode=AutonomyMode(args.mode),
+                advisor=advisor,
+            )
+            report = agent.solve(args.message, persist=not args.no_persist)
+            print(report.format_text())
             return 0
 
         if args.command == "collect-windows":
